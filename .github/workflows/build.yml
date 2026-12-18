@@ -33,7 +33,8 @@ jobs:
           python3 -c "p='/tmp/patch_strings.py'; s=open(p).read(); s=s.replace('path.write_bytes(data)','pass'); open(p,'w').write(s)"
           python3 patch_wloc.py
           python3 final_fix.py
-          grep -n 'UIGlassEffect\|constant: 132\|settingsMask' WLCardGate.swift | head
+          python3 final_fix2.py
+          grep -n 'UIGlassEffect\|clear: true\|settingsMask' WLCardGate.swift | head
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -136,5 +137,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "采用 iOS 26 UIGlassEffect 真液态玻璃；小喇叭和时长卡片移到就绪下方；隐藏侧边栏设置入口。"
+            --notes "按钮改为 UIGlassEffect clear 通透玻璃与细线图标；小喇叭和时长卡片在就绪下方；隐藏侧边栏设置入口。"
           echo "RELEASE_TAG=$TAG"
