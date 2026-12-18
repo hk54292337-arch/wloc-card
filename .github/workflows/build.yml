@@ -15,8 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply 5-minute trial patch
-        run: python3 patch_trial.py
+      - name: Apply v2 patch
+        run: python3 patch_v2.py
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -91,7 +91,6 @@ jobs:
           (cd work && zip -qry "../dist/iOS位置-v1.2.1-卡密版-未签名.ipa" Payload)
           ls -lh dist
           shasum -a 256 dist/*.ipa
-          unzip -l dist/*.ipa | grep -E 'WLCardGate|RoamControl/Info.plist' | head
 
       - name: Publish release
         env:
@@ -101,5 +100,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "基于 WLoc 1.2.1 强制注入卡密验证；已改名 iOS位置，处理关于元素，首次打开自动免费体验 5 分钟，到期需要卡密激活。未签名 IPA，需自签安装。"
+            --notes "基于 WLoc 1.2.1 强制注入卡密验证；启动显示卡密激活页（可点免费体验 5 分钟），已改名 iOS位置，处理关于元素。未签名 IPA，需自签安装。"
           echo "RELEASE_TAG=$TAG"
