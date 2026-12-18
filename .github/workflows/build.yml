@@ -18,7 +18,7 @@ jobs:
       - name: Apply patches
         run: |
           python3 - <<'PY'
-          import base64, gzip
+          import base64, gzip, re
           open('/tmp/patch_enhance.py','wb').write(gzip.decompress(base64.b64decode(open('patch_enhance.b64').read())))
           open('/tmp/patch_strings.py','wb').write(gzip.decompress(base64.b64decode(open('patch_strings.b64').read())))
           PY
@@ -30,6 +30,7 @@ jobs:
           python3 /tmp/patch_enhance.py
           cp /tmp/wloc-card/WLCardGate.swift WLCardGate.swift
           python3 - <<'PY'
+          import re
           p='/tmp/patch_strings.py'
           s=open(p,encoding='utf-8').read()
           s=s.replace('path.write_bytes(data)', 'pass  # do not patch binary literals')
@@ -38,16 +39,37 @@ jobs:
           s=open(p,encoding='utf-8').read()
           s=s.replace('if let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {', 'if let data = data, let raw = try? JSONSerialization.jsonObject(with: data), let obj = raw as? [String: Any] {')
           s=s.replace('// self.hideAboutViaAccessibility()', 'self.hideAboutViaAccessibility()')
-          s=s.replace('pill.centerXAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.centerXAnchor),\n            pill.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 4)', 'pill.leadingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.leadingAnchor, constant: 12),\n            pill.trailingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.trailingAnchor, constant: -12),\n            pill.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 154)')
-          s=s.replace('widthAnchor.constraint(lessThanOrEqualToConstant: 236)', '// width pinned by leading/trailing')
-          s=s.replace('heightAnchor.constraint(equalToConstant: 36)', 'heightAnchor.constraint(equalToConstant: 54)')
+          s=s.replace('pill.centerXAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.centerXAnchor),\n            pill.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 4)', 'pill.trailingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.trailingAnchor, constant: -16),\n            pill.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 98)')
+          s=s.replace('widthAnchor.constraint(lessThanOrEqualToConstant: 236)', '// size pinned below')
+          s=s.replace('heightAnchor.constraint(equalToConstant: 36)', 'heightAnchor.constraint(equalToConstant: 48)')
+          s=s.replace('backgroundColor = UIColor.secondarySystemGroupedBackground.withAlphaComponent(0.97)', 'backgroundColor = UIColor.systemBackground.withAlphaComponent(0.55)')
+          s=s.replace('layer.cornerRadius = 18', 'layer.cornerRadius = 24')
+          s=s.replace('layer.borderWidth = 0.5', 'layer.borderWidth = 1.0')
+          s=s.replace('layer.borderColor = UIColor.systemBlue.withAlphaComponent(0.28).cgColor', 'layer.borderColor = UIColor.white.withAlphaComponent(0.85).cgColor')
+          s=s.replace('layer.shadowOpacity = 0.10', 'layer.shadowOpacity = 0.18')
+          s=s.replace('layer.shadowRadius = 10', 'layer.shadowRadius = 14')
+          s=s.replace('UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)', 'UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)')
+          s=re.sub(r'NSLayoutConstraint\.activate\(\[\s*heightAnchor\.constraint.*?\]\)', '''NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: 48),
+            heightAnchor.constraint(equalToConstant: 48),
+            iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 22),
+            iconView.heightAnchor.constraint(equalToConstant: 20),
+            dot.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -9),
+            dot.topAnchor.constraint(equalTo: topAnchor, constant: 9),
+            dot.widthAnchor.constraint(equalToConstant: 7),
+            dot.heightAnchor.constraint(equalToConstant: 7)
+        ])
+        label.isHidden = true''', s, count=1, flags=re.S)
           s=s.replace('label.font = .systemFont(ofSize: 13, weight: .semibold)', 'label.font = .systemFont(ofSize: 12.5, weight: .medium)')
           s=s.replace('label.lineBreakMode = .byTruncatingTail', 'label.numberOfLines = 2\n        label.lineBreakMode = .byTruncatingTail')
           s=s.replace('func configure(title: String) {\n        label.text = title.isEmpty ? "公告" : title\n        label.accessibilityLabel = "公告：\\(label.text ?? "")"\n    }', 'func configure(title: String, text: String = "") {\n        let t = title.isEmpty ? "公告" : title\n        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)\n        label.text = body.isEmpty ? t : "\\(t)：\\(body)"\n        label.accessibilityLabel = label.text\n    }')
           s=s.replace('noticePill?.configure(title: item.title)', 'noticePill?.configure(title: item.title, text: item.text)')
+          s=s.replace('let text = (el.accessibilityLabel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)\n                if text.isEmpty || !isAboutRowText(text) { continue }', 'let text = (el.accessibilityLabel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)\n                if text == "设置" {\n                    let f = el.accessibilityFrame\n                    let pp = window.convert(CGPoint(x: f.midX, y: f.midY), from: nil)\n                    if f.midX < window.bounds.width * 0.35, let hit = window.hitTest(pp, with: nil) {\n                        hit.isHidden = true\n                        hit.isUserInteractionEnabled = false\n                        if let sup = hit.superview, sup.bounds.width < 130, sup.bounds.height < 130 { sup.isHidden = true; sup.isUserInteractionEnabled = false }\n                    }\n                    continue\n                }\n                if text.isEmpty || !isAboutRowText(text) { continue }')
           open(p,'w',encoding='utf-8').write(s)
           PY
-          grep -n 'hideAboutViaAccessibility\|constant: 154\|func configure(title: String, text' WLCardGate.swift | head
+          grep -n 'hideAboutViaAccessibility\|constant: 98\|text == "设置"' WLCardGate.swift | head
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -150,5 +172,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "公告条位于搜索栏下方直接显示正文，不遮挡灵动岛和搜索栏；淡蓝玻璃iOS主题图标；隐藏设置内关于入口；修复闪退。"
+            --notes "公告改为天气下方液态玻璃小喇叭按钮；隐藏侧边栏设置入口；修复图标白边。"
           echo "RELEASE_TAG=$TAG"
