@@ -32,7 +32,8 @@ jobs:
           cp /tmp/wloc-card/WLCardGate.swift WLCardGate.swift
           python3 -c "p='/tmp/patch_strings.py'; s=open(p).read(); s=s.replace('path.write_bytes(data)','pass'); open(p,'w').write(s)"
           python3 patch_wloc.py
-          grep -n 'hideAboutViaAccessibility\|wlAddGlass\|WLQuotaButton' WLCardGate.swift | head
+          sed -i '' 's/constant: 98/constant: 138/' WLCardGate.swift
+          grep -n 'hideAboutViaAccessibility\|wlAddGlass\|WLQuotaButton\|constant: 138' WLCardGate.swift | head
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -135,5 +136,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "卡密/公告界面全面改为液态玻璃风格；天气下方液态玻璃小喇叭与剩余时长卡片；隐藏侧边栏设置入口；无白边淡蓝图标。"
+            --notes "公告/时长液态玻璃按钮下移到天气下方，避免重叠。"
           echo "RELEASE_TAG=$TAG"
