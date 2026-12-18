@@ -48,5 +48,6 @@ rep('''        layer.borderWidth = 0.5
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 4)
         wlAddGlass(to: self, cornerRadius: 22, clear: true)''')
+s = s.replace('constant: 132', 'constant: 138')
 p.write_text(s, encoding='utf-8')
 print('final_fix2 ok', len(s))
