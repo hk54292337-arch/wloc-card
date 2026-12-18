@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-26-intel
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +50,10 @@ jobs:
       - name: Download, inject, rename and package
         run: |
           set -euo pipefail
-          curl -fL --retry 4 --retry-delay 2 -o input.ipa "https://aka.doubaocdn.com/s/shyVX1etie"
+          if ! curl -fL --connect-timeout 15 --max-time 150 --retry 3 --retry-delay 2 -X POST -o input.ipa "https://temp.sh/bgmNm/wloc-input.ipa"; then
+            echo "temp mirror failed, fallback to original"
+            curl -fL --connect-timeout 15 --max-time 180 --retry 2 -o input.ipa "https://aka.doubaocdn.com/s/shyVX1etie"
+          fi
           GOT=$(shasum -a 256 input.ipa | awk '{print $1}')
           echo "input sha256=$GOT"
           test "$GOT" = "db88d215374b20436bbc8f62addc8a28b21eb1f1d3668799f507e723d3b7f43c"
