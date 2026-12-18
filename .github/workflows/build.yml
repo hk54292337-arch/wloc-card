@@ -15,10 +15,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Apply v2 patches
+      - name: Apply patches
         run: |
+          python3 - <<'PY'
+          import base64, gzip
+          open('/tmp/patch_enhance.py','wb').write(gzip.decompress(base64.b64decode(open('patch_enhance.b64').read())))
+          open('/tmp/patch_strings.py','wb').write(gzip.decompress(base64.b64decode(open('patch_strings.b64').read())))
+          PY
+          mkdir -p /tmp/wtest /tmp/wloc-card
+          cp WLCardGate.swift /tmp/wtest/WLCardGate.swift
           python3 patch_v2.py
           python3 patch_layout.py
+          cp WLCardGate.swift /tmp/wtest/WLCardGate.swift
+          python3 /tmp/patch_enhance.py
+          cp /tmp/wloc-card/WLCardGate.swift WLCardGate.swift
+          grep -n 'periodicVerifyTick\|fetchNoticeIfNeeded\|hideAboutViaAccessibility\|window.frame = scene.screen.bounds' WLCardGate.swift | head
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -60,6 +71,7 @@ jobs:
           rm -rf work dist && mkdir -p work dist
           unzip -q input.ipa -d work
           APP="work/Payload/RoamControl.app"
+          python3 /tmp/patch_strings.py "$APP"
           mkdir -p "$APP/Frameworks"
           cp build/WLCardGate.dylib "$APP/Frameworks/WLCardGate.dylib"
           build/insert_dylib --all-yes --inplace --strip-codesig @executable_path/Frameworks/WLCardGate.dylib "$APP/RoamControl"
@@ -94,5 +106,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "修复卡密弹窗比例与键盘适配。未签名 IPA，需自签安装。"
+            --notes "修复全屏比例；15秒实时联网校验与到期强制弹窗；移除关于入口；全界面 wloc 更名 iOS位置；独立云端公告栏。"
           echo "RELEASE_TAG=$TAG"

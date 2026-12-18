@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "notice": {
+    "id": "20261218-01",
+    "title": "iOS位置公告",
+    "text": "欢迎使用 iOS位置。云端公告栏已启用，后续维护与更新通知会在这里单独发布。",
+    "button": "知道了",
+    "url": "",
+    "once": false
+  }
+}
