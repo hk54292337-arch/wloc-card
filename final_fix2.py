@@ -49,5 +49,8 @@ rep('''        layer.borderWidth = 0.5
         layer.shadowOffset = CGSize(width: 0, height: 4)
         wlAddGlass(to: self, cornerRadius: 22, clear: true)''')
 s = s.replace('constant: 132', 'constant: 138')
+s = s.replace('guard text == "设置" else { continue }', 'guard text.contains("设置") && text.count <= 24 else { continue }')
+s = s.replace('f.midX < w.bounds.width * 0.4', 'f.midX < w.bounds.width * 0.5')
+s = s.replace('targetRect = CGRect(x: 1, y: local.minY - 4, width: 40, height: min(max(local.height + 8, 42), 56))', 'targetRect = CGRect(x: 1, y: local.minY - 4, width: 46, height: min(max(local.height + 8, 44), 60))')
 p.write_text(s, encoding='utf-8')
 print('final_fix2 ok', len(s))
