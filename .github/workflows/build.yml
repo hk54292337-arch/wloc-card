@@ -17,6 +17,7 @@ jobs:
 
       - name: Apply patches
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           import base64, gzip
           open('/tmp/patch_enhance.py','wb').write(gzip.decompress(base64.b64decode(open('patch_enhance.b64').read())))
@@ -29,14 +30,9 @@ jobs:
           cp WLCardGate.swift /tmp/wtest/WLCardGate.swift
           python3 /tmp/patch_enhance.py
           cp /tmp/wloc-card/WLCardGate.swift WLCardGate.swift
+          python3 -c "p='/tmp/patch_strings.py'; s=open(p).read(); s=s.replace('path.write_bytes(data)','pass'); open(p,'w').write(s)"
           python3 patch_wloc.py
-          python3 - <<'PY'
-          p='/tmp/patch_strings.py'
-          s=open(p,encoding='utf-8').read()
-          s=s.replace('path.write_bytes(data)', 'pass  # do not patch binary literals')
-          open(p,'w',encoding='utf-8').write(s)
-          PY
-          grep -n 'WLQuotaButton\|constant: 98\|text == "设置"' WLCardGate.swift | head
+          grep -n 'hideAboutViaAccessibility\|wlAddGlass\|WLQuotaButton' WLCardGate.swift | head
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -139,5 +135,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "小喇叭图标在天气下方，点击展开公告；下方新增卡片图标点击查看剩余时长；隐藏侧边栏设置入口；淡蓝无白边图标。"
+            --notes "卡密/公告界面全面改为液态玻璃风格；天气下方液态玻璃小喇叭与剩余时长卡片；隐藏侧边栏设置入口；无白边淡蓝图标。"
           echo "RELEASE_TAG=$TAG"

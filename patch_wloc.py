@@ -1,29 +1,118 @@
-import re, sys
+import sys
 from pathlib import Path
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
 p = root / 'WLCardGate.swift'
 s = p.read_text(encoding='utf-8')
 
-def rep(old, new, count=1):
+def rep(old, new, required=True):
     global s
     if old not in s:
-        print('MISSING:', old[:80].replace('\n', '\\n'))
-    s = s.replace(old, new, count)
+        if required:
+            print('MISSING:', old[:90].replace('\n', '\\n'))
+        return
+    s = s.replace(old, new, 1)
 
+# ---------- crash fix ----------
 rep('if let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {',
     'if let data = data, let raw = try? JSONSerialization.jsonObject(with: data), let obj = raw as? [String: Any] {')
-rep('// self.hideAboutViaAccessibility()', 'self.hideAboutViaAccessibility()')
+rep('// self.hideAboutViaAccessibility()', 'self.hideAboutViaAccessibility()', required=False)
 
-old_setup = '''        let pill = WLNoticePill()
+# ---------- shared liquid glass helper ----------
+helper = '''
+private func wlAddGlass(to view: UIView, cornerRadius: CGFloat, style: UIBlurEffect.Style = .systemUltraThinMaterialLight) -> UIVisualEffectView {
+    let glass = UIVisualEffectView(effect: UIBlurEffect(style: style))
+    glass.translatesAutoresizingMaskIntoConstraints = false
+    glass.isUserInteractionEnabled = false
+    glass.layer.cornerRadius = cornerRadius
+    glass.layer.cornerCurve = .continuous
+    glass.clipsToBounds = true
+    view.insertSubview(glass, at: 0)
+    NSLayoutConstraint.activate([
+        glass.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        glass.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        glass.topAnchor.constraint(equalTo: view.topAnchor),
+        glass.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+    ])
+    return glass
+}
+
+private func wlAddBackdrop(to view: UIView) {
+    let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
+    blur.translatesAutoresizingMaskIntoConstraints = false
+    blur.isUserInteractionEnabled = false
+    view.insertSubview(blur, at: 0)
+    NSLayoutConstraint.activate([
+        blur.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        blur.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        blur.topAnchor.constraint(equalTo: view.topAnchor),
+        blur.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+    ])
+}
+'''
+rep('final class WLCardGateViewController: UIViewController, UITextFieldDelegate {',
+    helper + '\nfinal class WLCardGateViewController: UIViewController, UITextFieldDelegate {')
+
+# ---------- gate window + card liquid glass ----------
+rep('window.backgroundColor = .systemGroupedBackground', 'window.backgroundColor = .clear')
+rep('''        view.backgroundColor = .systemGroupedBackground
+
+        cardView.translatesAutoresizingMaskIntoConstraints = false
+        cardView.backgroundColor = .secondarySystemGroupedBackground
+        cardView.layer.cornerRadius = 24
+        cardView.layer.cornerCurve = .continuous
+        cardView.layer.shadowColor = UIColor.black.cgColor
+        cardView.layer.shadowOpacity = 0.08
+        cardView.layer.shadowRadius = 18
+        cardView.layer.shadowOffset = CGSize(width: 0, height: 8)''', '''        view.backgroundColor = .clear
+        wlAddBackdrop(to: view)
+
+        cardView.translatesAutoresizingMaskIntoConstraints = false
+        cardView.backgroundColor = .clear
+        cardView.layer.cornerRadius = 28
+        cardView.layer.cornerCurve = .continuous
+        cardView.layer.borderWidth = 1
+        cardView.layer.borderColor = UIColor.white.withAlphaComponent(0.75).cgColor
+        cardView.layer.shadowColor = UIColor.black.cgColor
+        cardView.layer.shadowOpacity = 0.16
+        cardView.layer.shadowRadius = 30
+        cardView.layer.shadowOffset = CGSize(width: 0, height: 12)
+        wlAddGlass(to: cardView, cornerRadius: 28)''')
+
+rep('''        codeField.backgroundColor = .tertiarySystemGroupedBackground
+        codeField.layer.cornerRadius = 13
+        codeField.layer.cornerCurve = .continuous''', '''        codeField.backgroundColor = UIColor.white.withAlphaComponent(0.32)
+        codeField.textColor = .label
+        codeField.placeholder = "请输入卡密"
+        codeField.layer.cornerRadius = 15
+        codeField.layer.cornerCurve = .continuous
+        codeField.layer.borderWidth = 1
+        codeField.layer.borderColor = UIColor.white.withAlphaComponent(0.7).cgColor''')
+rep('''        activateButton.backgroundColor = .systemBlue
+        activateButton.layer.cornerRadius = 13
+        activateButton.layer.cornerCurve = .continuous''', '''        activateButton.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.9)
+        activateButton.layer.cornerRadius = 26
+        activateButton.layer.cornerCurve = .continuous
+        activateButton.layer.borderWidth = 1
+        activateButton.layer.borderColor = UIColor.white.withAlphaComponent(0.45).cgColor''')
+rep('''        trialButton.setTitleColor(.systemBlue, for: .normal)
+        trialButton.heightAnchor.constraint(equalToConstant: 44).isActive = true''', '''        trialButton.setTitleColor(.systemBlue, for: .normal)
+        trialButton.backgroundColor = UIColor.white.withAlphaComponent(0.35)
+        trialButton.layer.cornerRadius = 13
+        trialButton.layer.cornerCurve = .continuous
+        trialButton.layer.borderWidth = 1
+        trialButton.layer.borderColor = UIColor.white.withAlphaComponent(0.65).cgColor
+        trialButton.heightAnchor.constraint(equalToConstant: 44).isActive = true''')
+
+# ---------- notice button + quota button setup ----------
+rep('''        let pill = WLNoticePill()
         pill.onTap = { [weak self] in self?.openNoticeDetail() }
         vc.view.addSubview(pill)
         NSLayoutConstraint.activate([
             pill.centerXAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.centerXAnchor),
             pill.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 4)
         ])
-        window.interactiveView = pill'''
-new_setup = '''        let pill = WLNoticePill()
+        window.interactiveView = pill''', '''        let pill = WLNoticePill()
         pill.onTap = { [weak self] in self?.openNoticeDetail() }
         let quota = WLQuotaButton()
         quota.onTap = { [weak self] in self?.openQuotaDetail() }
@@ -37,8 +126,7 @@ new_setup = '''        let pill = WLNoticePill()
             stack.trailingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
             stack.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 98)
         ])
-        window.interactiveView = stack'''
-rep(old_setup, new_setup)
+        window.interactiveView = stack''')
 
 rep('''    private func openNoticeDetail() {
         guard let item = currentNotice, let scene = currentScene() else { return }
@@ -81,16 +169,28 @@ rep('''    private func openNoticeDetail() {
         guard let scene = currentScene() else { return }
         let w = UIWindow(windowScene: scene)''')
 
-rep('backgroundColor = UIColor.secondarySystemGroupedBackground.withAlphaComponent(0.97)',
-    'backgroundColor = UIColor.systemBackground.withAlphaComponent(0.55)')
-rep('layer.cornerRadius = 18', 'layer.cornerRadius = 24')
-rep('layer.borderWidth = 0.5', 'layer.borderWidth = 1.0')
-rep('layer.borderColor = UIColor.systemBlue.withAlphaComponent(0.28).cgColor', 'layer.borderColor = UIColor.white.withAlphaComponent(0.85).cgColor')
-rep('layer.shadowOpacity = 0.10', 'layer.shadowOpacity = 0.18')
-rep('layer.shadowRadius = 10', 'layer.shadowRadius = 14')
+# ---------- pill glass style ----------
+rep('''        translatesAutoresizingMaskIntoConstraints = false
+        backgroundColor = UIColor.secondarySystemGroupedBackground.withAlphaComponent(0.97)
+        layer.cornerRadius = 18
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 0.5
+        layer.borderColor = UIColor.systemBlue.withAlphaComponent(0.28).cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.10
+        layer.shadowRadius = 10
+        layer.shadowOffset = CGSize(width: 0, height: 4)''', '''        translatesAutoresizingMaskIntoConstraints = false
+        backgroundColor = .clear
+        layer.cornerRadius = 24
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1.0
+        layer.borderColor = UIColor.white.withAlphaComponent(0.8).cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.16
+        layer.shadowRadius = 14
+        layer.shadowOffset = CGSize(width: 0, height: 6)
+        wlAddGlass(to: self, cornerRadius: 24)''')
 rep('UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)', 'UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)')
-rep('label.font = .systemFont(ofSize: 13, weight: .semibold)', 'label.font = .systemFont(ofSize: 12.5, weight: .medium)')
-rep('label.lineBreakMode = .byTruncatingTail', 'label.numberOfLines = 2\n        label.lineBreakMode = .byTruncatingTail')
 old_cons = '''        NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: 36),
             widthAnchor.constraint(lessThanOrEqualToConstant: 236),
@@ -120,7 +220,6 @@ new_cons = '''        NSLayoutConstraint.activate([
         ])
         label.isHidden = true'''
 rep(old_cons, new_cons)
-
 rep('''    func configure(title: String) {
         label.text = title.isEmpty ? "公告" : title
         label.accessibilityLabel = "公告：\\(label.text ?? "")"
@@ -132,6 +231,41 @@ rep('''    func configure(title: String) {
     }''')
 rep('noticePill?.configure(title: item.title)', 'noticePill?.configure(title: item.title, text: item.text)')
 
+# ---------- notice detail liquid glass ----------
+rep('''        view.backgroundColor = UIColor.black.withAlphaComponent(0.28)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(closeTapped))''', '''        view.backgroundColor = .clear
+        wlAddBackdrop(to: view)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(closeTapped))''')
+rep('''        cardView.translatesAutoresizingMaskIntoConstraints = false
+        cardView.backgroundColor = .secondarySystemGroupedBackground
+        cardView.layer.cornerRadius = 24
+        cardView.layer.cornerCurve = .continuous
+        view.addSubview(cardView)''', '''        cardView.translatesAutoresizingMaskIntoConstraints = false
+        cardView.backgroundColor = .clear
+        cardView.layer.cornerRadius = 28
+        cardView.layer.cornerCurve = .continuous
+        cardView.layer.borderWidth = 1
+        cardView.layer.borderColor = UIColor.white.withAlphaComponent(0.8).cgColor
+        cardView.layer.shadowColor = UIColor.black.cgColor
+        cardView.layer.shadowOpacity = 0.16
+        cardView.layer.shadowRadius = 30
+        cardView.layer.shadowOffset = CGSize(width: 0, height: 12)
+        view.addSubview(cardView)
+        wlAddGlass(to: cardView, cornerRadius: 28)''')
+rep('''        actionButton.backgroundColor = .systemBlue
+        actionButton.layer.cornerRadius = 13
+        actionButton.layer.cornerCurve = .continuous''', '''        actionButton.backgroundColor = UIColor.systemBlue.withAlphaComponent(0.9)
+        actionButton.layer.cornerRadius = 26
+        actionButton.layer.cornerCurve = .continuous
+        actionButton.layer.borderWidth = 1
+        actionButton.layer.borderColor = UIColor.white.withAlphaComponent(0.45).cgColor''')
+rep('''        closeButton.tintColor = .secondaryLabel
+        closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)''', '''        closeButton.tintColor = .secondaryLabel
+        closeButton.backgroundColor = UIColor.white.withAlphaComponent(0.35)
+        closeButton.layer.cornerRadius = 16
+        closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)''')
+
+# ---------- hide sidebar settings tile ----------
 rep('''                let text = (el.accessibilityLabel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if text.isEmpty || !isAboutRowText(text) { continue }''', '''                let text = (el.accessibilityLabel ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if text == "设置" {
@@ -146,6 +280,7 @@ rep('''                let text = (el.accessibilityLabel ?? "").trimmingCharacte
                 }
                 if text.isEmpty || !isAboutRowText(text) { continue }''')
 
+# ---------- quota card button (liquid glass) ----------
 s += '''
 
 final class WLQuotaButton: UIView {
@@ -155,15 +290,16 @@ final class WLQuotaButton: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = UIColor.systemBackground.withAlphaComponent(0.55)
+        backgroundColor = .clear
         layer.cornerRadius = 24
         layer.cornerCurve = .continuous
         layer.borderWidth = 1.0
-        layer.borderColor = UIColor.white.withAlphaComponent(0.85).cgColor
+        layer.borderColor = UIColor.white.withAlphaComponent(0.8).cgColor
         layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.18
+        layer.shadowOpacity = 0.16
         layer.shadowRadius = 14
         layer.shadowOffset = CGSize(width: 0, height: 6)
+        wlAddGlass(to: self, cornerRadius: 24)
         iconView.translatesAutoresizingMaskIntoConstraints = false
         iconView.tintColor = .systemBlue
         iconView.contentMode = .scaleAspectFit
