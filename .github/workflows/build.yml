@@ -37,10 +37,12 @@ jobs:
           p='WLCardGate.swift'
           s=open(p,encoding='utf-8').read()
           s=s.replace('if let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {', 'if let data = data, let raw = try? JSONSerialization.jsonObject(with: data), let obj = raw as? [String: Any] {')
-          s=s.replace('self.hideAboutViaAccessibility()', '// self.hideAboutViaAccessibility()')
+          s=s.replace('// self.hideAboutViaAccessibility()', 'self.hideAboutViaAccessibility()')
+          s=s.replace('pill.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 4)', 'pill.topAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.topAnchor, constant: 68)')
+          s=s.replace('widthAnchor.constraint(lessThanOrEqualToConstant: 236)', 'widthAnchor.constraint(lessThanOrEqualToConstant: 180)')
           open(p,'w',encoding='utf-8').write(s)
           PY
-          grep -n 'periodicVerifyTick\|fetchNoticeIfNeeded\|window.frame = scene.screen.bounds' WLCardGate.swift | head
+          grep -n 'periodicVerifyTick\|fetchNoticeIfNeeded\|hideAboutViaAccessibility\|constant: 68' WLCardGate.swift | head
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -117,5 +119,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "修复闪退：不再修改主二进制字符串；修复全屏比例；15秒实时联网校验与到期强制弹窗；独立云端公告栏。"
+            --notes "隐藏设置内关于入口；公告胶囊下移避让搜索栏；保留闪退修复。"
           echo "RELEASE_TAG=$TAG"
