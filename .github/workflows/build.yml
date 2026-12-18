@@ -32,33 +32,8 @@ jobs:
           cp /tmp/wloc-card/WLCardGate.swift WLCardGate.swift
           python3 -c "p='/tmp/patch_strings.py'; s=open(p).read(); s=s.replace('path.write_bytes(data)','pass'); open(p,'w').write(s)"
           python3 patch_wloc.py
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('WLCardGate.swift')
-          s = p.read_text()
-          s = s.replace('stack.alignment = .trailing', 'stack.alignment = .leading')
-          s = s.replace('stack.trailingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.trailingAnchor, constant: -16)', 'stack.leadingAnchor.constraint(equalTo: vc.view.safeAreaLayoutGuide.leadingAnchor, constant: 16)')
-          s = s.replace('constant: 98', 'constant: 138')
-          i = s.find('final class WLNoticePill')
-          j = s.find('final class WLNoticeDetailViewController')
-          a, b, c = s[:i], s[i:j], s[j:]
-          b = b.replace('layer.borderColor = UIColor.white.withAlphaComponent(0.8).cgColor', 'layer.borderColor = UIColor.label.withAlphaComponent(0.10).cgColor')
-          b = b.replace('iconView.tintColor = .systemBlue', 'iconView.tintColor = .label')
-          b = b.replace('layer.shadowOpacity = 0.16', 'layer.shadowOpacity = 0.08')
-          b = b.replace('layer.shadowRadius = 14', 'layer.shadowRadius = 10')
-          b = b.replace('layer.borderWidth = 1.0', 'layer.borderWidth = 0.5')
-          b = b.replace('label.isHidden = true', 'label.isHidden = true\n        dot.isHidden = true')
-          k = c.find('final class WLQuotaButton')
-          head, q = c[:k], c[k:]
-          q = q.replace('layer.borderColor = UIColor.white.withAlphaComponent(0.8).cgColor', 'layer.borderColor = UIColor.label.withAlphaComponent(0.10).cgColor')
-          q = q.replace('iconView.tintColor = .systemBlue', 'iconView.tintColor = .label')
-          q = q.replace('layer.shadowOpacity = 0.16', 'layer.shadowOpacity = 0.08')
-          q = q.replace('layer.shadowRadius = 14', 'layer.shadowRadius = 10')
-          q = q.replace('layer.borderWidth = 1.0', 'layer.borderWidth = 0.5')
-          p.write_text(a + b + head + q)
-          print('float style ok')
-          PY
-          grep -n 'WLQuotaButton\|constant: 138\|dot.isHidden' WLCardGate.swift | head
+          python3 final_fix.py
+          grep -n 'UIGlassEffect\|constant: 132\|settingsMask' WLCardGate.swift | head
 
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -161,5 +136,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "小喇叭与时长卡片移到左侧就绪下方，并统一为原生淡玻璃胶囊样式。"
+            --notes "采用 iOS 26 UIGlassEffect 真液态玻璃；小喇叭和时长卡片移到就绪下方；隐藏侧边栏设置入口。"
           echo "RELEASE_TAG=$TAG"
