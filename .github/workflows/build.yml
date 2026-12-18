@@ -29,7 +29,7 @@ jobs:
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           mkdir -p build
           echo "SDK=$SDK"
-          xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 -sdk "$SDK" -c WLCardGateLoader.c -o build/WLCardGateLoader.o
+          xcrun --sdk iphoneos clang -target arm64-apple-ios17.0 -isysroot "$SDK" -c WLCardGateLoader.c -o build/WLCardGateLoader.o 2>&1 | tee build/loader.log
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios17.0 \
             -sdk "$SDK" \
