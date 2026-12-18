@@ -49,3 +49,30 @@ rep('        stack.setCustomSpacing(22, after: subtitleLabel)\n', '        stack
 
 p.write_text(s, encoding="utf-8")
 print("layout patch applied, bytes=", len(s.encode("utf-8")))
+
+# ---- full-screen overlay window fix (popup size / offset) ----
+rep2_old = '''        let window = UIWindow(windowScene: scene)
+        window.backgroundColor = .systemGroupedBackground'''
+rep2_new = '''        let window = UIWindow(windowScene: scene)
+        window.frame = scene.screen.bounds
+        window.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        window.backgroundColor = .systemGroupedBackground'''
+assert rep2_old in s
+s = s.replace(rep2_old, rep2_new, 1)
+
+rep3_old = '''        window.isHidden = false
+        window.makeKeyAndVisible()'''
+rep3_new = '''        if let scene = window.windowScene {
+            let full = scene.screen.bounds
+            if full.width > 0 && full.height > 0 {
+                window.frame = full
+            }
+        }
+        window.isHidden = false
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()'''
+assert rep3_old in s
+s = s.replace(rep3_old, rep3_new, 1)
+
+p.write_text(s, encoding="utf-8")
+print("window fix applied, bytes=", len(s.encode("utf-8")))
