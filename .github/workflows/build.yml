@@ -14,6 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Apply 5-minute trial patch
+        run: python3 patch_trial.py
+
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
@@ -37,14 +40,11 @@ jobs:
             WLCardGate.swift \
             -framework UIKit -framework Foundation -framework CryptoKit -framework Security 2>&1 | tee build/swiftc.log
           file build/WLCardGate.dylib
-          lipo -info build/WLCardGate.dylib || true
-          nm -gU build/WLCardGate.dylib | grep -E 'WLCardGateInit|init' || true
 
       - name: Build insert_dylib
         run: |
           git clone --depth 1 https://github.com/tyilo/insert_dylib.git /tmp/insert_dylib_src
           clang -O2 -o build/insert_dylib /tmp/insert_dylib_src/insert_dylib/main.c
-          build/insert_dylib --help || true
 
       - name: Download, inject, rename and package
         run: |
@@ -96,5 +96,5 @@ jobs:
           TAG="v1.2.1-wloc-card-${{ github.run_number }}"
           gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
             --title "iOS位置 v1.2.1 卡密版（未签名）" \
-            --notes "基于 WLoc 1.2.1 强制注入卡密验证；已改名 iOS位置，并处理关于元素。未签名 IPA，需自签安装。"
+            --notes "基于 WLoc 1.2.1 强制注入卡密验证；已改名 iOS位置，处理关于元素，首次打开自动免费体验 5 分钟，到期需要卡密激活。未签名 IPA，需自签安装。"
           echo "RELEASE_TAG=$TAG"
