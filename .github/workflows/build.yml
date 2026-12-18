@@ -1,0 +1,100 @@
+name: Build iOS位置 WLoc card IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Build WLCardGate dylib
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          mkdir -p build
+          echo "SDK=$SDK"
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios17.0 \
+            -sdk "$SDK" \
+            -swift-version 5 \
+            -emit-library \
+            -module-name WLCardGate \
+            -Xlinker -install_name -Xlinker @executable_path/Frameworks/WLCardGate.dylib \
+            -Xlinker -init -Xlinker _WLCardGateInit \
+            -o build/WLCardGate.dylib \
+            WLCardGate.swift \
+            -framework UIKit -framework Foundation -framework CryptoKit -framework Security 2>&1 | tee build/swiftc.log
+          file build/WLCardGate.dylib
+          lipo -info build/WLCardGate.dylib || true
+          nm -gU build/WLCardGate.dylib | grep -E 'WLCardGateInit|init' || true
+
+      - name: Build insert_dylib
+        run: |
+          git clone --depth 1 https://github.com/tyilo/insert_dylib.git /tmp/insert_dylib_src
+          clang -O2 -o build/insert_dylib /tmp/insert_dylib_src/insert_dylib/main.c
+          build/insert_dylib --help || true
+
+      - name: Download, inject, rename and package
+        run: |
+          set -euo pipefail
+          curl -fL --retry 4 --retry-delay 2 -o input.ipa "https://aka.doubaocdn.com/s/shyVX1etie"
+          GOT=$(shasum -a 256 input.ipa | awk '{print $1}')
+          echo "input sha256=$GOT"
+          test "$GOT" = "db88d215374b20436bbc8f62addc8a28b21eb1f1d3668799f507e723d3b7f43c"
+          rm -rf work dist && mkdir -p work dist
+          unzip -q input.ipa -d work
+          APP="work/Payload/RoamControl.app"
+          mkdir -p "$APP/Frameworks"
+          cp build/WLCardGate.dylib "$APP/Frameworks/WLCardGate.dylib"
+          build/insert_dylib --all-yes --inplace --strip-codesig @executable_path/Frameworks/WLCardGate.dylib "$APP/RoamControl"
+          echo "--- linked dylibs"
+          otool -L "$APP/RoamControl" | grep -E 'WLCardGate|RoamControl'
+          find work -name '_CodeSignature' -type d -prune -exec rm -rf {} + || true
+
+          python3 - <<'PY'
+          import plistlib
+          app = 'work/Payload/RoamControl.app'
+          def patch(path, display, name=None):
+              with open(path, 'rb') as f:
+                  data = plistlib.load(f)
+              print(path, 'before display=', data.get('CFBundleDisplayName'), 'name=', data.get('CFBundleName'))
+              data['CFBundleDisplayName'] = display
+              if name is not None:
+                  data['CFBundleName'] = name
+              with open(path, 'wb') as f:
+                  plistlib.dump(data, f)
+              print(path, 'after display=', data.get('CFBundleDisplayName'), 'name=', data.get('CFBundleName'))
+          patch(app + '/Info.plist', 'iOS位置', 'iOS位置')
+          tunnel = app + '/PlugIns/WlocTunnel.appex/Info.plist'
+          live = app + '/PlugIns/WlocLiveActivity.appex/Info.plist'
+          patch(tunnel, 'iOS位置 本机隧道', 'iOS位置本机隧道')
+          patch(live, 'iOS位置', 'iOS位置')
+          PY
+
+          (cd work && zip -qry "../dist/iOS位置-v1.2.1-卡密版-未签名.ipa" Payload)
+          ls -lh dist
+          shasum -a 256 dist/*.ipa
+          unzip -l dist/*.ipa | grep -E 'WLCardGate|RoamControl/Info.plist' | head
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v1.2.1-wloc-card-${{ github.run_number }}"
+          gh release create "$TAG" "dist/iOS位置-v1.2.1-卡密版-未签名.ipa" \
+            --title "iOS位置 v1.2.1 卡密版（未签名）" \
+            --notes "基于 WLoc 1.2.1 强制注入卡密验证；已改名 iOS位置，并处理关于元素。未签名 IPA，需自签安装。"
+          echo "RELEASE_TAG=$TAG"
