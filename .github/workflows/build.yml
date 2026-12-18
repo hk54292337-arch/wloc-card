@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26-intel
+    runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +29,12 @@ jobs:
           cp WLCardGate.swift /tmp/wtest/WLCardGate.swift
           python3 /tmp/patch_enhance.py
           cp /tmp/wloc-card/WLCardGate.swift WLCardGate.swift
+          python3 - <<'PY'
+          p='WLCardGate.swift'
+          s=open(p,encoding='utf-8').read()
+          s=s.replace('if let data = data, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {', 'if let data = data, let raw = try? JSONSerialization.jsonObject(with: data), let obj = raw as? [String: Any] {')
+          open(p,'w',encoding='utf-8').write(s)
+          PY
           grep -n 'periodicVerifyTick\|fetchNoticeIfNeeded\|hideAboutViaAccessibility\|window.frame = scene.screen.bounds' WLCardGate.swift | head
 
       - name: Select Xcode
