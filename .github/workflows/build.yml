@@ -91,7 +91,7 @@ jobs:
           APP="work/Payload/RoamControl.app"
 
           swift make_icon.swift icon.png
-          rm -rf iconwork iconout && mkdir -p iconwork/AppIcon.appiconset
+          rm -rf iconwork iconout && mkdir -p iconwork/AppIcon.appiconset iconout
           sips -s format png -z 1024 1024 icon.png --out iconwork/AppIcon.appiconset/AppIcon1024.png >/dev/null
           cat > iconwork/AppIcon.appiconset/Contents.json <<'JSON'
           {
